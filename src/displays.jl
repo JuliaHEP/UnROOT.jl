@@ -101,8 +101,15 @@ function Base.show(io::IO, ::MIME"text/plain", br::LazyBranch)
 end
 
 # stop crazy stracktrace
-function Base.show(io::IO, 
-    ::Type{<:LazyTree{<:NamedTuple{Ns, Vs}}}) where {Ns, Vs}
+# TODO: Reconsider whether this 2-argument method is necessary
+function Base.show(io::IO, @nospecialize(T::Type{<:LazyTree}))
+    _names(::Any) = nothing
+    _names(::Type{LazyTree{NamedTuple{Ns, Vs}}}) where {Ns, Vs} = Ns
+    Ns = _names(T)
+    if Ns === nothing
+        print(io, "LazyTree")
+        return nothing
+    end
     elip = length(Ns) > 5 ? "..." : ""
     println(io, "LazyTree with $(length(Ns)) branches:")
     println(io, join(first(Ns, 5), ", "), elip)
