@@ -10,7 +10,6 @@ const _test_extras = Symbol.(keys(TOML.parsefile(joinpath(pkgdir(UnROOT), "Proje
 
 @testset "Aqua.jl" begin
     Aqua.test_all(UnROOT;
-    ambiguities = (; broken=true),
     piracies = (; broken=true),
     stale_deps = (; ignore=_test_extras),
     )
