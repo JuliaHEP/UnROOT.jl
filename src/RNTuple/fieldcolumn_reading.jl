@@ -316,8 +316,13 @@ function Base.getindex(ary::UnionVector, i::Int)
 end
 
 function _split_switch_bits(content)
-    kindex = content .& (typemax(UInt128) >> 64) .+ 1
-    tags = Int32.(content .>> 64)
+    @static if VERSION < v"1.14.0-"
+        kindex = map(x -> x % UInt64 + 0x1, content)
+        tags = map(x -> (x >> 0x40) % Int32, content)
+    else
+        kindex = map(x -> ((x.i64h % UInt64) << 0x20 | x.i64l) + 0x1, content)
+        tags = map(x -> x.tag % Int32, content)
+    end
     return kindex, tags
 end
 function _field_output_type(::Type{UnionField{S, T}}) where {S, T}

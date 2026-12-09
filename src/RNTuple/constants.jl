@@ -1,10 +1,24 @@
 # the signed ones are not used
-@define_integers 96 SignedSwitch Switch
 @define_integers 32 SignedIndex32 Index32
 @define_integers 64 SignedIndex64 Index64
-Base.promote_rule(::Type{Int64}, ::Type{Index64}) = Int64
+@static if VERSION < v"1.14.0-"
+    @define_integers 96 SignedSwitch Switch
+else
+    import SentinelArrays: ChainedVectorIndex
+    struct Switch <: Unsigned
+        i64l::UInt32
+        i64h::UInt32
+        tag::UInt32
+        Switch(i64::UInt64, tag::UInt32) = new(i64 % UInt32, (i64 >> 0x20) % UInt32, tag)
+        Switch(i::Integer) = Switch(i % UInt64, (i >> 0x40) % UInt32)
+        Switch(x::ChainedVectorIndex) = Switch(x.i) # resolve ambiguity
+    end
+    function Base.convert(::Type{UInt128}, s::Switch)
+        return (UInt128(s.tag) << 0x40) | (UInt128(s.i64h) << 0x20) | UInt128(s.i64l)
+    end
+end
+Base.promote_rule(::Type{Switch}, ::Type{UInt128}) = UInt128
 Base.promote_rule(::Type{Index64}, ::Type{Int64}) = Int64
-Base.promote_rule(::Type{Int64}, ::Type{Index32}) = Int64
 Base.promote_rule(::Type{Index32}, ::Type{Int64}) = Int64
 
 @kwdef struct RNTuple_ColumnType
