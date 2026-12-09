@@ -52,7 +52,8 @@ Reads actual data from ith basket of a branch. This function first calls [`readb
 to obtain raw bytes and offsets of a basket, then calls [`auto_T_JaggT`](@ref) followed
 by [`interped_data`](@ref) to translate raw bytes into actual data.
 """
-function basketarray(f::ROOTFile, path::AbstractString, ithbasket)
+function basketarray(f::ROOTFile, path::AbstractString,
+                     ithbasket::Union{Integer, AbstractVector{<:Integer}})
     branch = f[path]
     ismissing(branch) && throw(KeyError("no branch found at '$path'"))
     return basketarray(f, branch, ithbasket)
@@ -73,7 +74,8 @@ function rawbasketarray(f::ROOTFile, branch, ithbasket::Integer)
     return rawdata, rawoffsets
 end
 
-function basketarray(f::ROOTFile, branch, ithbasket::AbstractVector{<:Integer})
+function basketarray(f::ROOTFile, branch,
+                     ithbasket::Union{Integer, AbstractVector{<:Integer}})
     T, J = auto_T_JaggT(f, branch; customstructs=f.customstructs)
     return _basketarray(f, branch, ithbasket, T, J)
 end
@@ -95,12 +97,6 @@ function _basketarray(f::ROOTFile, branch, ithbasket::AbstractVector{<:Integer},
         end
     end
     return interped_data(rawdata, rawoffsets, T, J)
-end
-
-
-function basketarray(f::ROOTFile, branch, ithbasket::Integer)
-    T, J = auto_T_JaggT(f, branch; customstructs=f.customstructs)
-    return _basketarray(f, branch, ithbasket, T, J)
 end
 function _basketarray(f::ROOTFile, branch, ithbasket::Integer, T, J)
     rawdata, rawoffsets = rawbasketarray(f, branch, ithbasket)
