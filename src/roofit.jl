@@ -125,6 +125,14 @@ function _skip_counted_blob(io)
     return nothing
 end
 
+# Skips an object written through a pointer: either a 4 byte null/reference tag
+# or a byte count followed by the object itself.
+function _skip_object_pointer(io)
+    tag = Int64(readtype(io, UInt32))
+    tag & Const.kByteCountMask == 0 || skip(io, tag & ~Const.kByteCountMask)
+    return nothing
+end
+
 function _read_stl_vector(read_item::Function, io; header=true)
     preamble = header ? Preamble(io, Missing) : nothing
     n = Int(readtype(io, UInt32))
@@ -177,6 +185,8 @@ function _read_rooabsarg(io, tkey, refs)
     _read_roostlrefcountlist(io, tkey, refs)
     _read_roostlrefcountlist(io, tkey, refs)
     _skip_counted_object(io, RooRefArray)
+    # `_cacheList` is transient since version 8 (ROOT 6.26)
+    preamble.version < 8 && _skip_counted_blob(io)
     # RooFit stores additional transient attribute containers here. We don't
     # expose them yet, but we do need to skip them cleanly to stay aligned.
     _skip_counted_blob(io)
@@ -187,6 +197,8 @@ function _read_rooabsarg(io, tkey, refs)
     readtype(io, Bool)
     readtype(io, Int32)
     readtype(io, Bool)
+    # `_eocache` is transient since version 9 (ROOT 6.28)
+    preamble.version < 9 && _skip_object_pointer(io)
     endcheck(io, preamble)
     return name, title, bool_attributes, string_attributes
 end
