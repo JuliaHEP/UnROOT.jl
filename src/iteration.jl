@@ -406,6 +406,9 @@ Tables.schema(v::LazyTreeView) =
 function Base.view(lt::LazyTree, idx...)
     return LazyTreeView(Tables.columns(lt), idx...)
 end
+# A LazyTreeView needs parent row numbers for both row and column access.
+Base.view(lt::LazyTree, ::Colon) = view(lt, eachindex(lt))
+Base.view(lt::LazyTree, mask::AbstractVector{Bool}) = view(lt, eachindex(lt)[mask])
 Base.view(v::LazyTreeView, idx...) =
     LazyTreeView(getfield(v, :treetable), getfield(v, :indices)[idx...])
 
