@@ -111,3 +111,57 @@ end
 
     close(f)
 end
+
+@testset "RooFitResult from ROOT 6.24" begin
+    f = UnROOT.samplefile("roofit_rooabsarg_v7.root")
+    result = f["fitresults"]
+    @test result.status == 0
+    @test result.covqual == 3
+    @test result.edm ≈ 0.002477073238066244
+    @test result.minnll ≈ -178556.1836177432
+    @test length(result.constpars) == 1
+    @test result.constpars["CalFWHM_nbin_var"].value == 1000.0
+    @test isempty(result.initpars.args)
+    @test isempty(result.finalpars.args)
+    close(f)
+end
+
+# Builds the bytes of an empty `RooAbsArg` as written by the given class version
+function rooabsarg_bytes(version; eocache=zeros(UInt8, 4))
+    be(xs...) = reduce(vcat, [collect(reinterpret(UInt8, [hton(x)])) for x in xs])
+    str(s) = vcat(UInt8(length(s)), codeunits(s))
+    counted(v, payload=UInt8[]) = vcat(be(UInt32(length(payload) + 2) | 0x40000000, UInt16(v)), payload)
+
+    tobject = be(UInt16(1), UInt32(0), UInt32(0))
+    emptystl = counted(1, be(UInt32(0)))
+    reflist = counted(1, vcat(emptystl, emptystl))
+    payload = vcat(
+        counted(1, vcat(tobject, str("x"), str("title"))),  # TNamed
+        counted(1),                                         # RooPrintable
+        reflist, reflist, reflist, reflist,                 # _serverList, _clientList*
+        counted(1, zeros(UInt8, 8)),                        # _proxyList
+        version < 8 ? emptystl : UInt8[],                   # _cacheList
+        emptystl, emptystl,                                 # _boolAttrib, _stringAttrib
+        UInt8[1, 1], be(Int32(0)), UInt8[0],                # dirty flags, _operMode, _fast
+        version < 9 ? eocache : UInt8[],                    # _eocache
+    )
+    return counted(version, payload)
+end
+
+@testset "RooAbsArg class version $version" for version in (7, 8, 9)
+    bytes = rooabsarg_bytes(version)
+    io = IOBuffer(bytes)
+    name, title, _, _ = UnROOT._read_rooabsarg(io, nothing, Dict{Int32, Any}())
+    @test name == "x"
+    @test title == "title"
+    @test position(io) == length(bytes)
+
+    if version < 9
+        # `_eocache` pointing to an object instead of null
+        eocache = vcat(UInt8[0x40, 0x00, 0x00, 0x06], ones(UInt8, 6))
+        bytes = rooabsarg_bytes(version; eocache)
+        io = IOBuffer(bytes)
+        @test first(UnROOT._read_rooabsarg(io, nothing, Dict{Int32, Any}())) == "x"
+        @test position(io) == length(bytes)
+    end
+end
