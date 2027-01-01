@@ -20,3 +20,18 @@ using UnROOT
 
     close(rootfile)
 end
+
+@testset "Type stability: jagged branch" begin
+    rootfile = UnROOT.samplefile("NanoAODv5_sample.root")
+    t = LazyTree(rootfile, "Events", ["Muon_pt"])[1:10]
+
+    function count_muons()
+        n = 0
+        for evt in t
+            n += length(evt.Muon_pt)
+        end
+        n
+    end
+
+    @test (@inferred count_muons()) >= 0
+end
